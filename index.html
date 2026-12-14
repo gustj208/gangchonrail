@@ -1,0 +1,647 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>강촌 레일바이크 풍경 여행</title>
+<meta name="claude:search" content="레일바이크 운전자 시점으로 김유정역에서 옛 강촌역까지 약 8.5km 철길을 달려 보는 3D 학생 프로젝트 웹페이지. 페달을 밟으면 앞으로 가고, 드래그나 좌우 버튼으로 옆 풍경을 돌려 볼 수 있으며, 마을, 숲길, 불빛 터널, 중간 휴게소, 북한강변 낭만열차, 옛 강촌역을 지날 때 풍경 알림이 뜬다. 계절 버튼으로 봄 여름 가을 겨울 풍경을 바꿀 수 있다. 1인칭 가상 탑승 체험.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+/* 색깔: 숲 초록(대표), 북한강 파랑(보조), 레일바이크 빨강(강조) */
+:root{
+  color-scheme:light dark;
+  --forest:#173b2c;
+  --river:#2f78b7;
+  --bike:#e0462f;
+  --bg:light-dark(#ffffff,#0f1d17);
+  --ink:light-dark(#14251d,#e8f0eb);
+  --sub:light-dark(#4f6359,#a9bcb2);
+  --card:light-dark(#f2f6f3,#162a22);
+}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:60px;scroll-behavior:smooth}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.65 "Noto Sans KR",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Jua","Noto Sans KR",sans-serif;font-weight:400;line-height:1.1;margin:0 0 .4em}
+h1{font-size:clamp(30px,4.5vw,46px)}
+h2{font-size:clamp(28px,4vw,40px)}
+h3{font-size:22px}
+p{margin:0 0 .8em;max-width:66ch}
+img{max-width:100%;display:block}
+a{color:inherit}
+.band{padding:clamp(36px,5vw,68px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.small{font-size:14px;color:var(--sub)}
+
+nav{position:sticky;top:0;z-index:5;background:var(--forest);color:#fff}
+nav .wrap{display:flex;align-items:center;gap:16px;padding:0 max(5vw,16px);max-width:none;overflow-x:auto}
+nav b{font-family:"Jua",sans-serif;font-size:21px;font-weight:400;white-space:nowrap}
+nav a{text-decoration:none;white-space:nowrap;padding:14px 4px;font-size:15px;color:#cfe2d6}
+nav a:hover,nav a:focus-visible{color:#fff;outline:none;box-shadow:inset 0 -3px 0 var(--bike)}
+
+/* 탑승 화면 */
+#ride{background:var(--forest);color:#fff;padding-top:22px}
+#ride .lead{color:#d6e6dc}
+.view{position:relative;border-radius:14px;overflow:hidden;background:#9cc9e8;height:min(72svh,640px);min-height:340px;touch-action:none;cursor:grab;user-select:none}
+.view canvas{display:block;width:100%;height:100%}
+.hud{position:absolute;background:rgba(10,20,16,.62);padding:6px 12px;border-radius:999px;font-size:15px;pointer-events:none}
+#where{left:12px;top:12px;font-weight:700}
+#dist{right:12px;top:12px}
+.alert{position:absolute;left:50%;top:56px;transform:translate(-50%,-20px);width:min(92%,520px);background:rgba(255,255,255,.95);color:#14251d;border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;opacity:0;transition:.4s;pointer-events:none}
+.alert.show{opacity:1;transform:translate(-50%,0)}
+.alert img,.alert .pic{width:96px;height:72px;object-fit:cover;border-radius:8px;background:#dfeae3}
+.alert b{display:block;font-family:"Jua",sans-serif;font-weight:400;font-size:21px;color:var(--forest)}
+.alert em{font-style:normal;font-size:12px;color:var(--bike);font-weight:700}
+.alert p{font-size:14px;margin:0;line-height:1.5}
+#loading{position:absolute;inset:0;display:grid;place-items:center;font-size:18px;color:#14251d}
+
+/* 코스 진행 막대 */
+.course{position:relative;margin:20px 14px 4px;height:52px}
+.course .rail{position:absolute;left:0;right:0;top:12px;height:8px;border-radius:4px;background:#2f5c48}
+.course .done{position:absolute;left:0;top:12px;height:8px;border-radius:4px;background:var(--bike);width:0}
+.course button{position:absolute;top:2px;transform:translateX(-50%);width:28px;height:28px;border-radius:50%;border:3px solid #fff;background:#2f5c48;cursor:pointer;padding:0}
+.course button.on{background:var(--bike)}
+.course span{position:absolute;top:32px;transform:translateX(-50%);font-size:13px;white-space:nowrap;color:#d6e6dc}
+@media(max-width:900px){.course span{display:none}.course span.show{display:block}}
+
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px;align-items:center}
+.ctrl button{min-height:48px;padding:0 18px;border-radius:12px;border:0;font:700 16px "Noto Sans KR",sans-serif;cursor:pointer;background:#fff;color:var(--forest);touch-action:none}
+.ctrl button.on{background:#ffd166}
+#pedal{background:var(--bike);color:#fff;font-size:19px;padding:0 30px}
+#pedal.on{background:#ff7a5c}
+.ctrl button:focus-visible,.course button:focus-visible{outline:3px solid #ffd166;outline-offset:2px}
+.ctrl label{font-size:15px;color:#cfe2d6}
+.season button{min-height:44px;background:#2f5c48;color:#fff}
+.season button.on{background:#fff;color:var(--forest)}
+
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:18px}
+.box{background:var(--card);border-radius:14px;padding:20px 22px}
+.box b.big{display:block;font-family:"Jua",sans-serif;font-weight:400;font-size:36px;color:var(--bike);line-height:1.1}
+.steps{display:grid;gap:8px;margin-top:16px}
+.steps div{display:grid;grid-template-columns:8em minmax(0,1fr);gap:12px;align-items:center}
+.steps i{display:block;height:26px;border-radius:6px;font-style:normal;color:#fff;font-size:13px;padding:2px 8px;white-space:nowrap}
+.flow{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:16px}
+.flow div{background:var(--bg);border-radius:14px;padding:16px 18px;border-top:5px solid var(--river)}
+.flow div:last-child{border-top-color:var(--bike)}
+.src{padding-left:1.2em}
+.src li{margin-bottom:6px}
+footer{background:var(--forest);color:#cfe2d6;font-size:14px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.alert{transition:none}}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+  <b>레일바이크 풍경 여행</b>
+  <a href="#ride">탑승하기</a>
+  <a href="#course-info">코스</a>
+  <a href="#idea">IT 서비스 아이디어</a>
+  <a href="#sources">출처</a>
+</div></nav>
+
+<section class="band" id="ride">
+  <div class="wrap">
+    <h1>운전석에 앉아 강촌까지 달려 보기</h1>
+    <p class="lead">김유정역에서 옛 강촌역까지 약 8.5km 철길을 운전자 눈으로 달려요. 페달을 밟으면 앞으로 가고, 화면을 끌거나 좌우 버튼으로 옆 풍경을 둘러볼 수 있어요.</p>
+
+    <div class="view" id="view">
+      <div id="loading">3D 풍경을 불러오는 중…</div>
+      <div class="hud" id="where">김유정역</div>
+      <div class="hud" id="dist">0.00 km / 약 8.5 km</div>
+      <div class="alert" id="alert"></div>
+    </div>
+
+    <div class="course" id="course"><div class="rail"></div><div class="done" id="done"></div></div>
+
+    <div class="ctrl">
+      <button id="pedal" type="button">페달 밟기 (누르고 있기)</button>
+      <button id="autoBtn" type="button">자동 페달</button>
+      <button id="left" type="button" aria-label="왼쪽 보기">◀ 왼쪽</button>
+      <button id="front" type="button">정면</button>
+      <button id="right" type="button" aria-label="오른쪽 보기">오른쪽 ▶</button>
+      <button id="reset" type="button">처음부터</button>
+    </div>
+    <div class="ctrl season" id="season"><label>계절 바꾸기</label></div>
+    <p class="small" style="color:#cfe2d6;margin-top:10px">키보드: 스페이스바나 ↑ 누르고 있기 = 페달, ← → = 고개 돌리기. 코스 막대의 동그라미를 누르면 그 장소로 바로 가요. 실제 거리 비율은 그대로 두고, 발표용으로 약 2~3분 만에 끝까지 가도록 빠르게 만들었어요.</p>
+  </div>
+</section>
+
+<section class="band" id="course-info">
+  <div class="wrap">
+    <h2>코스는 이렇게 이어져요</h2>
+    <p>김유정 쪽에서 출발하는 레일바이크는 페달로 약 6km를 달린 뒤, 중간 휴게소에서 낭만열차로 갈아타고 약 2.5km를 더 가서 옛 강촌역에 도착합니다. 옛 경춘선 철길을 그대로 쓰는 길이에요.</p>
+    <div class="cols" style="margin-top:18px">
+      <div class="box"><b class="big">약 6km</b>페달 밟는 레일바이크 구간<br><span class="small">실제로는 약 50분 걸린다는 후기가 많아요</span></div>
+      <div class="box"><b class="big">약 2.5km</b>낭만열차 구간<br><span class="small">북한강을 따라 옛 강촌역까지</span></div>
+      <div class="box"><b class="big">약 2~3분</b>이 페이지에서 끝까지 가는 시간<br><span class="small">거리 비율은 실제 코스와 같아요</span></div>
+    </div>
+    <div class="steps" id="bars"></div>
+    <p class="small" style="margin-top:14px">거리는 여러 탑승 후기를 보고 정한 대략값이고, 터널 위치와 개수, 풍경 모양은 실제와 다를 수 있어요. 요금과 운행 시간은 바뀔 수 있어서 넣지 않았어요.</p>
+  </div>
+</section>
+
+<section class="band" id="idea" style="background:var(--card)">
+  <div class="wrap">
+    <h2>IT 서비스 아이디어: 풍경 알림 가이드</h2>
+    <p>레일바이크를 타면 페달 밟느라 지금 어디를 지나는지, 무엇을 봐야 하는지 놓치기 쉽습니다. 그래서 휴대폰이 알아서 지금 장소의 풍경을 알려 주는 서비스를 생각했습니다. 이 페이지의 화면 아래에 뜨는 "풍경 알림"이 바로 그 서비스를 미리 보여 주는 부분이에요.</p>
+    <div class="flow">
+      <div><h3>1. 위치 알기</h3>휴대폰 GPS와 터널 입구의 블루투스 비콘으로 지금 몇 km 지점인지 알아냅니다.</div>
+      <div><h3>2. 장소 찾기</h3>위치를 코스 데이터(장소마다 시작 km)와 비교해서 지금 어느 장소인지 고릅니다.</div>
+      <div><h3>3. 풍경 알림</h3>새 장소에 들어서면 이름, 사진, 짧은 설명을 띄워 줍니다.</div>
+      <div><h3>4. 계절 맞추기</h3>오늘 날짜로 계절을 골라 그 계절의 풍경 이야기를 보여 줍니다.</div>
+    </div>
+    <div class="cols" style="margin-top:22px">
+      <div class="box"><h3>기능 1. 운전자 시점 가상 탑승</h3>3D로 만든 철길 위를 페달을 밟아 달리고, 드래그와 좌우 버튼으로 고개를 돌려 옆 풍경을 봅니다. 중간 휴게소부터는 낭만열차 창가 시점으로 바뀝니다.</div>
+      <div class="box"><h3>기능 2. 풍경 알림 + 계절 바꾸기</h3>중요한 장소를 지날 때 알림이 뜨고, 계절 버튼을 누르면 하늘, 산, 나무, 땅 색이 바뀝니다. 처음에는 오늘 날짜의 계절이 자동으로 골라져요.</div>
+      <div class="box"><h3>기대 효과</h3>타기 전에 코스를 미리 달려 볼 수 있고, 실제로 탈 때는 풍경을 놓치지 않습니다. 강촌에 처음 오는 사람도 어떤 곳인지 쉽게 알 수 있어요.</div>
+    </div>
+  </div>
+</section>
+
+<section class="band" id="sources">
+  <div class="wrap">
+    <h2>사진 출처</h2>
+    <p class="small">날씨 때문에 강촌에 직접 가지 못해서, 선생님 허락을 받아 위키미디어 공용의 사진을 사용했습니다. 3D 풍경은 three.js로 코드로 직접 만들었어요.</p>
+    <ul class="src" id="src"></ul>
+  </div>
+</section>
+
+<footer class="band">
+  <div class="wrap">2026학년도 스마트IT과 개인별 창의융합 프로젝트 · RAS on 강촌 · 만든 사람: 이현서</div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+  /* ============ [데이터 1] 중요한 장소 (from: 시작 m) ============ */
+  const places = [
+    { from: 0,    name: "김유정역 출발", photo: "", text: "김유정역 근처에서 출발해요. 처음에는 작은 시골 마을과 밭 사이를 지나요." },
+    { from: 1500, name: "숲길", photo: "", text: "마을을 지나면 나무가 빽빽한 숲길이에요. 계절마다 숲 색깔이 달라져요." },
+    { from: 3000, name: "불빛 터널", photo: "", text: "옛 철길의 터널을 지나요. 터널 안이 여러 색 조명으로 꾸며져 있어요." },
+    { from: 5000, name: "휴게소 가는 길", photo: "", text: "터널을 빠져나와 다시 숲길이에요. 조금만 더 가면 휴게소예요." },
+    { from: 6000, name: "중간 휴게소", photo: "photos/railpark.jpg", credit: "Gage Skidmore, CC BY-SA 4.0", text: "약 6km 지점. 레일바이크에서 내려 낭만열차로 갈아타요." },
+    { from: 6300, name: "북한강변", photo: "photos/gangchon-bridge.jpg", credit: "yeowatzup, CC BY 2.0", text: "왼쪽 창밖으로 넓은 북한강이 보여요. 왼쪽 버튼으로 강을 보세요." },
+    { from: 7300, name: "강촌의 산", photo: "photos/samaksan.jpg", credit: "Sadopaul, CC BY 4.0", text: "강촌에 가까워지면 산이 가까워져요. 근처에는 삼악산이 있어요." },
+    { from: 8350, name: "옛 강촌역 도착", photo: "photos/old-station-1984.jpg", credit: "Konarail, CC BY-SA 4.0", text: "도착! 기차가 다니던 시절 많은 사람이 놀러 오던 강가의 역이에요." }
+  ];
+  const END = 8500, BIKE_END = 6000, RIVER_FROM = 6150;
+  const tunnels = [[3100, 3450], [3800, 4250], [4550, 4900]];
+  // 화면 속도(m/초): 실제보다 훨씬 빠르게 해서 2~3분 안에 끝남
+  const BIKE_SPEED = 62, TRAIN_SPEED = 52;
+
+  /* ============ [데이터 2] 계절 색깔 ============ */
+  const seasons = {
+    "봄":   { top: 0x5d9bd6, sky: 0xd6e8f4, ground: 0x93b86a, mtn: 0x5f8c4f, tree: 0x3f6e45, leaf: 0xeeb6c8, hill: 0x6f9a58, say: "벚꽃이 피는 봄" },
+    "여름": { top: 0x3a86d4, sky: 0xc4e0f2, ground: 0x5e9446, mtn: 0x2f5a33, tree: 0x2b5631, leaf: 0x4c8a39, hill: 0x3f7139, say: "초록이 진한 여름" },
+    "가을": { top: 0x5794cf, sky: 0xe2e9ed, ground: 0xa99657, mtn: 0x8a5d33, tree: 0x355a3a, leaf: 0xd47a2a, hill: 0x94683a, say: "단풍이 드는 가을" },
+    "겨울": { top: 0x8aa4bb, sky: 0xe6ebef, ground: 0xe8edf1, mtn: 0x8b928c, peak: 0xf6f8fa, tree: 0x3b5747, leaf: 0x7e6e62, hill: 0xc9d1d6, say: "눈 덮인 겨울" }
+  };
+
+  /* ============ [데이터 3] 사진 출처 ============ */
+  const sources = [
+    ["강촌레일파크 열차", "Gage Skidmore, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Gangchon_Rail_Park_train_-_54971861637.jpg"],
+    ["겨울 북한강과 다리", "yeowatzup, CC BY 2.0", "https://commons.wikimedia.org/wiki/File:Gangchon,_South_Korea_(3150017175).jpg"],
+    ["삼악산", "Sadopaul, CC BY 4.0", "https://commons.wikimedia.org/wiki/File:%EC%82%BC%EC%95%85%EC%82%B0_%EC%A0%95%EC%83%81_1.jpg"],
+    ["1984년 옛 강촌역 근처 열차", "Konarail, CC BY-SA 4.0", "https://commons.wikimedia.org/wiki/File:Front_of_the_Gangchon_Station_with_Tongil_Train_1984.jpg"]
+  ];
+
+  const $ = id => document.getElementById(id);
+  $("src").innerHTML = sources.map(s => `<li>${s[0]}: ${s[1]}, <a href="${s[2]}">위키미디어 공용</a></li>`).join("");
+  const segs = places.map((p, i) => ({ name: p.name, len: ((places[i + 1] ? places[i + 1].from : END) - p.from) / 1000, train: p.from >= BIKE_END }));
+  $("bars").innerHTML = segs.map(s => `<div><span>${s.name}</span><i style="width:${Math.max(s.len / 2.2 * 100, 14)}%;background:${s.train ? "var(--river)" : "var(--bike)"}">약 ${s.len.toFixed(1)}km</i></div>`).join("");
+
+  if (!window.THREE) { $("loading").textContent = "3D 라이브러리를 불러오지 못했어요. 인터넷 연결을 확인해 주세요."; }
+  else start();
+
+  function start() {
+  const T = THREE;
+  const view = $("view");
+  const renderer = new T.WebGLRenderer({ antialias: true });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  view.prepend(renderer.domElement);
+  $("loading").remove();
+  const scene = new T.Scene();
+  scene.fog = new T.FogExp2(0xe6ebef, 0.0016);
+  const camera = new T.PerspectiveCamera(72, 1, 0.1, 3000);
+  camera.rotation.order = "YXZ";
+
+  const hemi = new T.HemisphereLight(0xe4f0ff, 0x5a4e3a, 0.8);
+  const sun = new T.DirectionalLight(0xfff0d8, 0.85);
+  sun.position.set(-0.7, 1, 0.5);
+  scene.add(hemi, sun);
+
+  /* ---------- 철길 모양: 거리 s(m) → 위치 ---------- */
+  const cx = s => 50 * Math.sin(s / 450) + 20 * Math.sin(s / 160);
+  const dcx = s => 50 / 450 * Math.cos(s / 450) + 20 / 160 * Math.cos(s / 160);
+  function frame(s) {
+    const tx = dcx(s), l = Math.hypot(tx, 1);
+    const t = { x: tx / l, z: -1 / l };
+    return { x: cx(s), z: -s, yaw: Math.atan2(-t.x, -t.z), nx: -t.z, nz: t.x };
+  }
+  // side: 오른쪽 +, 왼쪽 -
+  function at(s, side, y) { const f = frame(s); return [f.x + f.nx * side, y, f.z + f.nz * side, f.yaw]; }
+
+  const dummy = new T.Object3D();
+  function inst(geo, mat, list, colorJitter) {
+    const m = new T.InstancedMesh(geo, mat, list.length);
+    list.forEach((p, i) => {
+      dummy.position.set(p[0], p[1], p[2]);
+      dummy.rotation.set(0, p[3] || 0, 0);
+      dummy.scale.set(p[4] || 1, p[5] || p[4] || 1, p[6] || p[4] || 1);
+      dummy.updateMatrix();
+      m.setMatrixAt(i, dummy.matrix);
+      if (colorJitter) { const c = 0.8 + Math.random() * 0.2; m.setColorAt(i, new T.Color(c, c, c)); }
+    });
+    scene.add(m);
+    return m;
+  }
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  const inTunnel = s => tunnels.some(t => s > t[0] - 15 && s < t[1] + 15);
+
+  /* ---------- 재질 (계절마다 색 바꿈) ---------- */
+  const M = {
+    ground: new T.MeshLambertMaterial({ color: 0xf1f4f7 }),
+    tree: new T.MeshLambertMaterial({ color: 0x5f7d6c }),
+    trunk: new T.MeshLambertMaterial({ color: 0x6b4a30 }),
+    mtn: new T.MeshLambertMaterial({ color: 0xb7c4d0 }),
+    hill: new T.MeshLambertMaterial({ color: 0xe4ebf1 }),
+    gravel: new T.MeshLambertMaterial({ color: 0x8a8178 }),
+    tie: new T.MeshLambertMaterial({ color: 0x5a4632 }),
+    rail: new T.MeshPhongMaterial({ color: 0xb9bec4, shininess: 80 }),
+    river: new T.MeshLambertMaterial({ color: 0x2d6a9f }),
+    wall: new T.MeshLambertMaterial({ color: 0xf4efe6 }),
+    roof: new T.MeshLambertMaterial({ color: 0xb5523b }),
+    tunnel: new T.MeshLambertMaterial({ color: 0x3a3540, side: T.DoubleSide }),
+    light: new T.MeshBasicMaterial({ color: 0xffffff })
+  };
+
+  /* ---------- 자연스러운 높낮이 (노이즈) ---------- */
+  const hash = (i, j) => { const n = Math.sin(i * 127.1 + j * 311.7) * 43758.5453; return n - Math.floor(n); };
+  function noise(x, y) {
+    const i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+    const u = fx * fx * (3 - 2 * fx), w = fy * fy * (3 - 2 * fy);
+    const a = hash(i, j), b = hash(i + 1, j), c = hash(i, j + 1), d = hash(i + 1, j + 1);
+    return a + (b - a) * u + (c - a) * w + (a - b - c + d) * u * w;
+  }
+  function fbm(x, y) { let v = 0, a = 0.5; for (let o = 0; o < 5; o++) { v += a * noise(x, y); x *= 2.03; y *= 2.03; a *= 0.5; } return v / 0.97; }
+  const sm = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  // 땅 높이: 철길 옆은 평평, 멀어질수록 산, 강 구간 왼쪽은 강바닥
+  const riverAmt = (s, d) => sm(RIVER_FROM - 250, RIVER_FROM, s) * sm(-9, -22, d) * sm(-260, -215, d);
+  function H(x, z) {
+    const s = -z, d = x - cx(s), ad = Math.abs(d);
+    const m = fbm(x * 0.0045 + 10, z * 0.0045);
+    const h = sm(16, 140, ad) * (15 + 200 * m * m) + sm(5, 25, ad) * fbm(x * 0.03, z * 0.03) * 4;
+    const r = riverAmt(s, d);
+    return h * (1 - r) - 3 * r;
+  }
+
+  /* ---------- 질감 그림 (캔버스로 직접 만듦) ---------- */
+  function canvasTex(size, paint, rep) {
+    const c = document.createElement("canvas"); c.width = c.height = size;
+    paint(c.getContext("2d"), size);
+    const t = new T.CanvasTexture(c);
+    t.wrapS = t.wrapT = T.RepeatWrapping;
+    if (rep) t.repeat.set(rep[0], rep[1]);
+    t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+    return t;
+  }
+  const speckle = (lo, hi, n, sz) => (g, S) => {
+    g.fillStyle = `rgb(${hi},${hi},${hi})`; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < n; i++) { const v = lo + Math.random() * (hi - lo) | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(Math.random() * S, Math.random() * S, sz * Math.random() + 1, sz * Math.random() + 1); }
+  };
+  const TW = 1700, TL = 9600, TZ = -4400;
+  const grassTex = canvasTex(256, speckle(150, 255, 9000, 3), [TW / 7, TL / 7]);
+  M.gravel.map = canvasTex(128, speckle(70, 220, 5000, 3));
+  M.tie.map = canvasTex(64, (g, S) => { g.fillStyle = "#fff"; g.fillRect(0, 0, S, S); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(60,40,20,${Math.random() * .4})`; g.fillRect(0, Math.random() * S, S, 1 + Math.random() * 2); } });
+  M.tie.color.setHex(0x7a6048); M.gravel.color.setHex(0xb0a89c);
+
+  /* ---------- 땅 + 산 (높낮이 있는 지형) ---------- */
+  const tg = new T.PlaneGeometry(TW, TL, 200, 800);
+  tg.rotateX(-Math.PI / 2); tg.translate(0, 0, TZ);
+  const tpos = tg.attributes.position, TN = tpos.count;
+  const th = new Float32Array(TN), tn = new Float32Array(TN), tcol = new Float32Array(TN * 3);
+  for (let i = 0; i < TN; i++) {
+    const x = tpos.getX(i), z = tpos.getZ(i), h = H(x, z);
+    tpos.setY(i, h); th[i] = h; tn[i] = fbm(x * 0.06, z * 0.06);
+  }
+  tg.setAttribute("color", new T.BufferAttribute(tcol, 3));
+  tg.computeVertexNormals();
+  M.ground.vertexColors = true; M.ground.map = grassTex; M.ground.color.setHex(0xffffff);
+  scene.add(new T.Mesh(tg, M.ground));
+  function paintTerrain(c) {
+    const g = new T.Color(c.ground), mt = new T.Color(c.mtn), pk = new T.Color(c.peak || c.mtn), sand = new T.Color(0x9c8f78), tmp = new T.Color();
+    for (let i = 0; i < TN; i++) {
+      const h = th[i];
+      tmp.copy(g).lerp(mt, sm(1.5, 28, h)).lerp(pk, sm(90, 170, h) * (c.peak ? 1 : 0));
+      if (h < -0.3) tmp.copy(sand);
+      const v = 0.78 + 0.44 * tn[i];
+      tcol[i * 3] = tmp.r * v; tcol[i * 3 + 1] = tmp.g * v; tcol[i * 3 + 2] = tmp.b * v;
+    }
+    tg.attributes.color.needsUpdate = true;
+  }
+
+  /* ---------- 북한강 (물결이 움직이는 물) ---------- */
+  const waterTex = canvasTex(256, (g, S) => {
+    const img = g.createImageData(S, S), hh = (x, y) => fbm((x % S) * 0.06, (y % S) * 0.03 + 5);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const dx = hh(x + 1, y) - hh(x + S - 1, y), dy = hh(x, y + 1) - hh(x, y + S - 1), o = (y * S + x) * 4;
+      img.data[o] = 128 + dx * 300; img.data[o + 1] = 128 + dy * 300; img.data[o + 2] = 255; img.data[o + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }, [TW / 12, TL / 12]);
+  const waterMat = new T.MeshPhongMaterial({ color: 0x2c5d7c, specular: 0xc8dcf0, shininess: 140, normalMap: waterTex, normalScale: new T.Vector2(0.5, 0.5) });
+  const water = new T.Mesh(new T.PlaneGeometry(TW, TL), waterMat);
+  water.rotation.x = -Math.PI / 2; water.position.set(0, -0.7, TZ);
+  scene.add(water);
+
+  /* ---------- 철길: 자갈, 침목, 레일 ---------- */
+  const bed = [], ties = [], railL = [], railR = [];
+  for (let s = -40; s < END + 60; s += 4) {
+    bed.push(at(s, 0, 0.02));
+    railL.push(at(s, -0.55, 0.17)); railR.push(at(s, 0.55, 0.17));
+  }
+  for (let s = -40; s < END + 60; s += 1.6) ties.push(at(s, 0, 0.08));
+  inst(new T.BoxGeometry(3.2, 0.08, 4.2), M.gravel, bed);
+  inst(new T.BoxGeometry(2.1, 0.1, 0.25), M.tie, ties);
+  const railGeo = new T.BoxGeometry(0.08, 0.14, 4.1);
+  inst(railGeo, M.rail, railL); inst(railGeo, M.rail, railR);
+
+  /* ---------- 나무: 침엽수(소나무 모양) + 활엽수(둥근 모양), 산비탈까지 ---------- */
+  const pines = [], rounds = [], trunks = [];
+  for (let s = -40; s < END + 120; s += 2.5) {
+    const village = s < 1450 || s > 8250;
+    for (const sign of [-1, 1]) for (let k = 0; k < 2; k++) {
+      let d = sign * (5 + Math.pow(Math.random(), 1.6) * 230);
+      if (inTunnel(s) && Math.abs(d) < 40) continue;
+      if (riverAmt(s, d) > 0.05) continue;                     // 강 위에는 없음
+      if (Math.random() > (village && Math.abs(d) < 60 ? 0.1 : 0.8)) continue;
+      const p = at(s + rnd(-1.2, 1.2), d, 0), y = H(p[0], p[2]) - 0.3, sc = rnd(0.7, 1.5);
+      const item = [p[0], y, p[2], rnd(0, 6), sc];
+      (Math.random() < 0.55 ? pines : rounds).push(item);
+      trunks.push(item);
+    }
+  }
+  const pineGeo = new T.ConeGeometry(2.3, 8, 8); pineGeo.translate(0, 6, 0);
+  const roundGeo = new T.IcosahedronGeometry(3, 1); roundGeo.scale(1, 0.85, 1); roundGeo.translate(0, 5.6, 0);
+  const trunkGeo = new T.CylinderGeometry(0.25, 0.4, 3.4, 6); trunkGeo.translate(0, 1.7, 0);
+  M.leaf = new T.MeshLambertMaterial({ color: 0x8a7a6a });
+  inst(pineGeo, M.tree, pines, true);
+  inst(roundGeo, M.leaf, rounds, true);
+  inst(trunkGeo, M.trunk, trunks);
+
+  /* ---------- 멀리 보이는 산줄기 (안개에 흐리게) ---------- */
+  const mtns = [];
+  for (let s = -300; s < END + 600; s += 70) for (const sign of [-1, 1]) {
+    const h = rnd(150, 320);
+    mtns.push(at(s, sign * rnd(900, 1250), -5).concat([h / 100, h / 140, h / 100]));
+  }
+  const mtnGeo = new T.ConeGeometry(160, 140, 9); mtnGeo.translate(0, 70, 0);
+  inst(mtnGeo, M.mtn, mtns, true);
+
+  /* ---------- 마을 집 (출발 근처, 도착 근처) ---------- */
+  const walls = [], roofs = [];
+  function house(s, side) {
+    const p = at(s, side, 0), y = H(p[0], p[2]);
+    walls.push([p[0], y + 1.8, p[2], p[3]]);
+    roofs.push([p[0], y + 5.0, p[2], p[3] + Math.PI / 4]);
+  }
+  for (let s = 20; s < 1450; s += rnd(30, 60)) house(s, (Math.random() < 0.5 ? -1 : 1) * rnd(14, 40));
+  for (let s = 8280; s < 8650; s += 40) house(s, rnd(20, 40));
+  inst(new T.BoxGeometry(7, 4.4, 6), M.wall, walls);
+  inst(new T.ConeGeometry(5.6, 2.4, 4), M.roof, roofs);
+
+  /* ---------- 하늘 (위는 진하고 지평선은 옅은 색) + 구름 ---------- */
+  const skyCanvas = document.createElement("canvas"); skyCanvas.width = 2; skyCanvas.height = 256;
+  const skyTex = new T.CanvasTexture(skyCanvas);
+  const dome = new T.Mesh(new T.SphereGeometry(2500, 32, 16), new T.MeshBasicMaterial({ map: skyTex, side: T.BackSide, fog: false, depthWrite: false }));
+  dome.renderOrder = -1; scene.add(dome);
+  function paintSky(top, hor) {
+    const g = skyCanvas.getContext("2d"), gr = g.createLinearGradient(0, 0, 0, 256);
+    gr.addColorStop(0, "#" + new T.Color(top).getHexString());
+    gr.addColorStop(0.47, "#" + new T.Color(hor).getHexString());
+    gr.addColorStop(1, "#" + new T.Color(hor).getHexString());
+    g.fillStyle = gr; g.fillRect(0, 0, 2, 256); skyTex.needsUpdate = true;
+  }
+  const cloudTex = canvasTex(128, (g, S) => {
+    for (let i = 0; i < 14; i++) {
+      const x = S * (0.2 + Math.random() * 0.6), y = S * (0.4 + Math.random() * 0.25), rr = S * (0.12 + Math.random() * 0.16);
+      const gr = g.createRadialGradient(x, y, 0, x, y, rr);
+      gr.addColorStop(0, "rgba(255,255,255,.55)"); gr.addColorStop(1, "rgba(255,255,255,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    }
+  });
+  const cloudMat = new T.SpriteMaterial({ map: cloudTex, fog: false, depthWrite: false, transparent: true });
+  for (let i = 0; i < 70; i++) {
+    const c = new T.Sprite(cloudMat), p = at(rnd(-500, END + 800), rnd(-900, 900), 0);
+    c.position.set(p[0], rnd(220, 380), p[2]); const w = rnd(260, 480); c.scale.set(w, w * 0.45, 1);
+    scene.add(c);
+  }
+
+  /* ---------- 터널: 반원 지붕 + 조명 + 위를 덮는 언덕 ---------- */
+  const archGeo = new T.CylinderGeometry(4.2, 4.2, 6.2, 18, 1, true, Math.PI / 2, Math.PI);
+  archGeo.rotateX(Math.PI / 2);
+  const arches = [], lamps = [], hills = [];
+  const lampCol = [0xff5c8a, 0xffd166, 0x5ad1ff, 0x9b7bff, 0x58e08a];
+  tunnels.forEach(t => {
+    for (let s = t[0]; s < t[1]; s += 6) arches.push(at(s, 0, 0));
+    const mid = (t[0] + t[1]) / 2, len = t[1] - t[0];
+    hills.push(at(mid, 0, 0).concat([30, 14 + len / 30, len / 2 + 2]));
+  });
+  inst(archGeo, M.tunnel, arches);
+  inst(new T.SphereGeometry(1, 16, 10), M.hill, hills);
+  tunnels.forEach(t => { for (let s = t[0] + 4; s < t[1]; s += 5) { lamps.push(at(s, -2.6, 3.1)); lamps.push(at(s, 2.6, 3.1)); } });
+  const lampMesh = inst(new T.SphereGeometry(0.22, 8, 6), M.light, lamps);
+  lamps.forEach((l, i) => lampMesh.setColorAt(i, new T.Color(lampCol[Math.floor(i / 2) % 5])));
+
+  /* ---------- 역, 휴게소 건물 ---------- */
+  // 건물은 철길 방향(앞뒤)으로 길게 놓음
+  function buildingAlong(s, side, len, col, roofCol) {
+    const p = at(s, side, 0), g = new T.Group();
+    const b = new T.Mesh(new T.BoxGeometry(9, 5, len), new T.MeshLambertMaterial({ color: col })); b.position.y = 2.5;
+    const r = new T.Mesh(new T.BoxGeometry(11, 0.6, len + 2), new T.MeshLambertMaterial({ color: roofCol })); r.position.y = 5.3;
+    g.add(b, r); g.position.set(p[0], 0, p[2]); g.rotation.y = p[3]; scene.add(g);
+    const q = at(s, side > 0 ? 3 : -3, 0.35);
+    const plat = new T.Mesh(new T.BoxGeometry(2.4, 0.7, len), new T.MeshLambertMaterial({ color: 0xbdb6aa }));
+    plat.position.set(q[0], 0.35, q[2]); plat.rotation.y = q[3]; scene.add(plat);
+  }
+  buildingAlong(-10, 10, 24, 0xf2ead8, 0x2f78b7);     // 김유정역 쪽 출발 장소
+  buildingAlong(6010, 10, 34, 0xfff4dc, 0xe0462f);    // 중간 휴게소
+  buildingAlong(8470, 10, 30, 0xe9e2d0, 0x7a3b2e);    // 옛 강촌역
+  // 끝 표시
+  const stopper = new T.Mesh(new T.BoxGeometry(2.6, 1.2, 0.6), new T.MeshLambertMaterial({ color: 0xe0462f }));
+  const sp = at(END + 25, 0, 0.6); stopper.position.set(sp[0], 0.6, sp[2]); stopper.rotation.y = sp[3]; scene.add(stopper);
+
+  /* ---------- 운전석 (카메라와 같이 움직임) ---------- */
+  const rig = new T.Group(); scene.add(rig);
+  rig.add(camera); camera.position.set(0, 1.45, 0.1);
+  const box = (w, h, d, col, x, y, z, parent) => {
+    const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: col }));
+    m.position.set(x, y, z); parent.add(m); return m;
+  };
+  // 레일바이크
+  const bike = new T.Group(); rig.add(bike);
+  box(2.1, 0.07, 2.4, 0xffd166, 0, 2.35, -0.2, bike);          // 지붕
+  for (const x of [-1, 1]) for (const z of [-1.3, 0.9]) box(0.07, 2.35, 0.07, 0x333333, x, 1.17, z, bike); // 기둥
+  box(2.0, 0.08, 0.08, 0x333333, 0, 1.02, -1.3, bike);          // 앞 창틀 아래
+  box(2.0, 0.08, 0.08, 0x333333, 0, 2.28, -1.3, bike);          // 앞 창틀 위
+  const glass = new T.Mesh(new T.PlaneGeometry(2.0, 1.25), new T.MeshBasicMaterial({ color: 0xbfe3ff, transparent: true, opacity: 0.12, side: T.DoubleSide }));
+  glass.position.set(0, 1.65, -1.31); bike.add(glass);
+  box(2.1, 0.55, 0.7, 0xe0462f, 0, 0.6, -1.45, bike);           // 앞쪽 몸통
+  box(2.1, 0.25, 2.4, 0xe0462f, 0, 0.25, -0.2, bike);           // 바닥
+  box(0.9, 0.05, 0.05, 0x555555, 0, 1.12, -1.05, bike);        // 손잡이
+  for (const x of [-0.45, 0.45]) box(0.05, 0.3, 0.05, 0x555555, x, 0.97, -1.05, bike);
+  const crank = new T.Group(); crank.position.set(0, 0.85, -0.8); bike.add(crank);
+  box(0.06, 0.06, 0.06, 0x222222, 0, 0, 0, crank);
+  for (const d of [-1, 1]) {
+    box(0.05, 0.36, 0.05, 0x888888, d * 0.14, d * 0.18, 0, crank);
+    box(0.2, 0.05, 0.12, 0xffd166, d * 0.24, d * 0.36, 0, crank);
+  }
+  // 낭만열차 창가
+  const train = new T.Group(); rig.add(train); train.visible = false; train.position.y = 0.45;
+  box(3.0, 0.9, 0.1, 0x2f78b7, 0, 0.45, -2.2, train);
+  box(3.0, 0.5, 0.1, 0xffd166, 0, 2.55, -2.2, train);
+  for (const x of [-1.45, 1.45]) {
+    box(0.1, 0.7, 6, 0x2f78b7, x, 0.35, 0.5, train);
+    box(0.1, 0.5, 6, 0xffd166, x, 2.55, 0.5, train);
+    for (let z = -2.2; z <= 3.3; z += 1.4) box(0.12, 2.8, 0.14, 0x1d4f7a, x, 1.4, z, train);
+  }
+  box(3.0, 0.2, 6, 0x8b6f4e, 0, 0.0, 0.5, train);
+  box(3.0, 0.1, 6, 0xf6f1e4, 0, 2.8, 0.5, train);
+  box(0.12, 1.9, 0.12, 0x1d4f7a, 0, 1.85, -2.2, train);
+
+  /* ---------- 상태 ---------- */
+  let s = 0, v = 0, yaw = 0, yawTarget = 0, pitch = -0.2, pedalDown = false, auto = false, turn = 0, lastPlace = -1;
+  let season = "겨울";
+  const skyCol = new T.Color(), dark = new T.Color(0x141218);
+  const fogCol = new T.Color();
+
+  function setSeason(k) {
+    season = k; const c = seasons[k];
+    paintTerrain(c); M.tree.color.setHex(c.tree); M.leaf.color.setHex(c.leaf); M.mtn.color.setHex(c.sky).lerp(new T.Color(c.mtn), 0.45); M.hill.color.setHex(c.hill);
+    skyCol.setHex(c.sky); paintSky(c.top, c.sky);
+    document.querySelectorAll("#season button").forEach(b => b.classList.toggle("on", b.dataset.s === k));
+    lastPlace = -1;
+  }
+
+  /* ---------- 풍경 알림 ---------- */
+  let alertTimer = null;
+  function notify(p) {
+    const a = $("alert");
+    a.innerHTML = (p.photo ? `<img src="${p.photo}" alt="">` : `<div class="pic"></div>`) +
+      `<div><em>풍경 알림 · ${(p.from / 1000).toFixed(1)}km · ${seasons[season].say}</em><b>${p.name}</b><p>${p.text}</p>${p.credit ? `<p style="font-size:12px;color:#5b6b63">사진: ${p.credit}</p>` : ""}</div>`;
+    a.classList.add("show");
+    clearTimeout(alertTimer); alertTimer = setTimeout(() => a.classList.remove("show"), 5500);
+  }
+
+  /* ---------- 코스 막대 ---------- */
+  $("course").insertAdjacentHTML("beforeend", places.map((p, i) => {
+    const pc = p.from / END * 100;
+    return `<button type="button" data-i="${i}" style="left:${pc}%" aria-label="${p.name}로 가기"></button><span data-i="${i}" style="left:${Math.min(Math.max(pc, 5), 95)}%">${p.name}</span>`;
+  }).join(""));
+  $("course").addEventListener("click", e => {
+    const b = e.target.closest("button"); if (!b) return;
+    s = places[+b.dataset.i].from + 1; v = 0; lastPlace = -1;
+  });
+
+  /* ---------- 계절 버튼 ---------- */
+  $("season").insertAdjacentHTML("beforeend", Object.keys(seasons).map(k => `<button type="button" data-s="${k}">${k}</button>`).join(""));
+  $("season").addEventListener("click", e => { const b = e.target.closest("button"); if (b) setSeason(b.dataset.s); });
+
+  /* ---------- 조작 ---------- */
+  const hold = (id, on, off) => {
+    const b = $(id);
+    b.addEventListener("pointerdown", e => { e.preventDefault(); on(); });
+    for (const ev of ["pointerup", "pointerleave", "pointercancel"]) b.addEventListener(ev, off);
+  };
+  hold("pedal", () => { pedalDown = true; $("pedal").classList.add("on"); }, () => { pedalDown = false; $("pedal").classList.remove("on"); });
+  hold("left", () => turn = 1, () => turn = 0);
+  hold("right", () => turn = -1, () => turn = 0);
+  $("front").addEventListener("click", () => { yawTarget = 0; pitch = -0.2; });
+  $("autoBtn").addEventListener("click", () => { auto = !auto; $("autoBtn").classList.toggle("on", auto); $("autoBtn").textContent = auto ? "자동 페달 끄기" : "자동 페달"; });
+  $("reset").addEventListener("click", () => { s = 0; v = 0; yawTarget = 0; lastPlace = -1; });
+  document.addEventListener("keydown", e => {
+    if (["INPUT", "TEXTAREA"].includes(e.target.tagName)) return;
+    if (e.code === "Space" || e.code === "ArrowUp") { e.preventDefault(); pedalDown = true; }
+    if (e.code === "ArrowLeft") { e.preventDefault(); turn = 1; }
+    if (e.code === "ArrowRight") { e.preventDefault(); turn = -1; }
+  });
+  document.addEventListener("keyup", e => {
+    if (e.code === "Space" || e.code === "ArrowUp") pedalDown = false;
+    if (e.code === "ArrowLeft" || e.code === "ArrowRight") turn = 0;
+  });
+  // 화면 끌어서 둘러보기
+  let drag = null;
+  view.addEventListener("pointerdown", e => { drag = { x: e.clientX, y: e.clientY, yaw: yawTarget, pitch }; view.setPointerCapture(e.pointerId); view.style.cursor = "grabbing"; });
+  view.addEventListener("pointermove", e => {
+    if (!drag) return;
+    yawTarget = Math.max(-2.3, Math.min(2.3, drag.yaw + (e.clientX - drag.x) * 0.006));
+    pitch = Math.max(-0.6, Math.min(0.35, drag.pitch + (e.clientY - drag.y) * 0.004));
+  });
+  view.addEventListener("pointerup", () => { drag = null; view.style.cursor = ""; });
+
+  /* ---------- 크기 맞추기 ---------- */
+  const ro = new ResizeObserver(() => {
+    const w = view.clientWidth, h = view.clientHeight;
+    renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  });
+  ro.observe(view);
+
+  /* ---------- 매 프레임 ---------- */
+  let last = performance.now(), bob = 0;
+  function loop(now) {
+    const dt = Math.min(0.05, Math.max(0, (now - last) / 1000)); last = now;
+    const isTrain = s >= BIKE_END;
+    const target = s >= END ? 0 : isTrain ? TRAIN_SPEED : (pedalDown || auto ? BIKE_SPEED : 0);
+    v += (target - v) * Math.min(1, dt * (target > v ? 1.4 : 1.1));
+    s = Math.min(END, s + v * dt);
+    if (s >= END) v = 0;
+
+    bike.visible = !isTrain; train.visible = isTrain;
+    crank.rotation.x -= v * dt * 0.35;
+    bob += v * dt * 0.05;
+
+    yawTarget = Math.max(-2.3, Math.min(2.3, yawTarget + turn * dt * 1.6));
+    yaw += (yawTarget - yaw) * Math.min(1, dt * 8);
+
+    const f = frame(s);
+    rig.position.set(f.x, 0, f.z); rig.rotation.y = f.yaw;
+    camera.position.y = 1.45 + (isTrain ? 0.55 : Math.sin(bob) * 0.015 * Math.min(1, v / 20));
+    camera.rotation.set(pitch, yaw, 0);
+    dome.position.copy(rig.position);
+    waterTex.offset.x += dt * 0.01; waterTex.offset.y += dt * 0.02;
+
+    // 터널 안에서는 어둡게
+    const inside = tunnels.some(t => s > t[0] + 3 && s < t[1] - 3);
+    const k = Math.min(1, dt * 5);
+    fogCol.lerp(inside ? dark : skyCol, k);
+    scene.fog.color.copy(fogCol);
+    scene.fog.density += ((inside ? 0.035 : 0.0016) - scene.fog.density) * k;
+    hemi.intensity += ((inside ? 0.3 : 0.8) - hemi.intensity) * k;
+    sun.intensity += ((inside ? 0 : 0.85) - sun.intensity) * k;
+
+    // 장소 알림
+    let pi = 0; places.forEach((p, i) => { if (s >= p.from) pi = i; });
+    if (pi !== lastPlace) { lastPlace = pi; notify(places[pi]); $("where").textContent = places[pi].name; }
+    $("dist").textContent = (s / 1000).toFixed(2) + " km / 약 8.5 km" + (isTrain ? " · 낭만열차" : " · 레일바이크");
+    $("done").style.width = (s / END * 100) + "%";
+    document.querySelectorAll("#course button").forEach(b => b.classList.toggle("on", places[+b.dataset.i].from <= s));
+    document.querySelectorAll("#course span").forEach(b => b.classList.toggle("show", +b.dataset.i === pi));
+    $("pedal").textContent = s >= END ? "도착했어요" : isTrain ? "낭만열차가 달리는 중" : "페달 밟기 (누르고 있기)";
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(loop);
+  }
+
+  // 오늘 날짜로 계절 고르기
+  const mo = new Date().getMonth() + 1;
+  setSeason(mo >= 3 && mo <= 5 ? "봄" : mo >= 6 && mo <= 8 ? "여름" : mo >= 9 && mo <= 11 ? "가을" : "겨울");
+  fogCol.copy(skyCol);
+  requestAnimationFrame(loop);
+  }
+}
+</script>
+</body>
+</html>
